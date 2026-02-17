@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Prison Book Project - Online Mode</title>
+    <style>
+        body { font-family: sans-serif; padding: 15px; background: #f0f2f5; }
+        .no-print { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        input { width: 100%; padding: 12px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .btn { padding: 12px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; width: 100%; margin: 5px 0; display: block; text-align: center; text-decoration: none; }
+        .btn-lookup { background: #007bff; color: white; }
+        .btn-print { background: #28a745; color: white; }
+        #status { font-size: 12px; color: blue; font-weight: bold; margin-bottom: 10px; }
+        #receipt { width: 72mm; margin: 20px auto; padding: 10px; border: 1px solid #000; font-family: 'Courier New', Courier, monospace; font-size: 10pt; background: #fff; }
+        @media print { .no-print { display: none !important; } body { background: white; } #receipt { border: none; width: 100%; } }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <h2>Prison Book Project</h2>
+    <input type="text" id="inmName" placeholder="Inmate Name">
+    <input type="text" id="inmID" placeholder="ID Number">
+    <a href="https://webapps.doc.state.nc.us" target="_blank" class="btn btn-lookup">NC Offender Search</a>
+
+    <div style="background:#fffde7; padding:15px; border-radius:8px; border:2px solid #ffd600; margin-top: 15px;">
+        <label><strong>SCAN ISBN:</strong></label>
+        <div id="status">Waiting...</div>
+        <input type="text" id="isbnBox" placeholder="Scan barcode here">
+    </div>
+
+    <div style="margin-top:20px; border-top:1px solid #eee; padding-top:15px;">
+        <input type="text" id="manT" placeholder="Manual Title">
+        <input type="text" id="manA" placeholder="Manual Author">
+        <button onclick="addManual()" class="btn" style="background:#6c757d; color:white;">Add Manual</button>
+    </div>
+
+    <button onclick="window.print()" class="btn btn-print" style="margin-top:20px;">Print Receipt</button>
+</div>
+
+<div id="receipt">
+    <h2 style="text-align:center;">BOOKS FOR PRISONERS</h2>
+    <hr>
+    <p><strong>TO:</strong> <span id="dispName">__________</span></p>
+    <p><strong>ID:</strong> <span id="dispID">__________</span></p>
+    <p><strong>DATE:</strong> <span id="currDate"></span></p>
+    <hr>
+    <table style="width:100%"><tbody id="bookList"></tbody></table>
+    <hr>
+    <p style="text-align:right;"><strong>TOTAL: $0.00</strong></p>
+</div>
+
+<script>
+    document.getElementById('currDate').innerText = new Date().toLocaleDateString();
+    document.getElementById('inmName').addEventListener('input', e => document.getElementById('dispName').innerText = e.target.value.toUpperCase());
+    document.getElementById('inmID').addEventListener('input', e => document.getElementById('dispID').innerText = e.target.value);
+
+    function addRow(t, a) {
+        const row = `<tr><td>${t.toUpperCase()}<br><small>by ${a}</small></td><td style="text-align:right">$0.00</td></tr>`;
+        document.getElementById('bookList').insertAdjacentHTML('beforeend', row);
+    }
+
+    async function searchISBN() {
+        const isbn = document.getElementById('isbnBox').value.trim().replace(/[^0-9X]/gi, '');
+        if(!isbn) return;
+        document.getElementById('status').innerText = "SEARCHING...";
+        
+        try {
+            // Standard fetch works perfectly once hosted online
+            const res = await fetch(`https://openlibrary.org{isbn}&format=json&jscmd=data`);
+            const data = await res.json();
+            const info = data[`ISBN:${isbn}`];
+            if(info) {
+                addRow(info.title, info.authors ? info.authors[0].name : "Unknown");
+                document.getElementById('status').innerText = "ADDED: " + info.title;
+                document.getElementById('isbnBox').value = "";
+            } else {
+                document.getElementById('status').innerText = "NOT FOUND";
+            }
+        } catch (e) {
+            document.getElementById('status').innerText = "ERROR: CHECK CONNECTION";
+        }
+    }
+
+    document.getElementById('isbnBox').addEventListener('keypress', e => { if(e.key === 'Enter') searchISBN(); });
+    function addManual() {
+        const t = document.getElementById('manT').value;
+        const a = document.getElementById('manA').value || "N/A";
+        if(t) { addRow(t, a); document.getElementById('manT').value = ''; document.getElementById('manA').value = ''; }
+    }
+</script>
+</body>
+</html>
